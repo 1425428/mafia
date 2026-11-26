@@ -23,6 +23,7 @@
         }
 
         .container {
+            position: relative;
             background: rgba(20, 0, 0, 0.8);
             border: 2px solid #8b0000;
             border-radius: 15px;
@@ -32,17 +33,46 @@
             width: 100%;
         }
 
+        .lang-toggle {
+            position: absolute;
+            top: 18px;
+            right: 18px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #8b0000;
+            border-radius: 6px;
+            color: #ff9999;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+            font-weight: bold;
+            padding: 6px 12px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .lang-toggle:hover {
+            border-color: #ff0000;
+            color: #fff;
+            box-shadow: 0 0 10px rgba(255, 0, 0, 0.35);
+        }
+
         h1 {
             text-align: center;
             color: #ff0000;
             text-shadow: 0 0 10px #ff0000, 0 0 20px #8b0000;
-            margin-bottom: 30px;
+            margin-bottom: 20px;
+            margin-top: 10px;
             font-size: 2em;
             letter-spacing: 3px;
         }
 
+        p {
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+
         .setup-section {
-            margin-bottom: 30px;
+            margin-top: 20px;
+            margin-bottom: 25px;
         }
 
         .input-group {
@@ -117,10 +147,8 @@
         }
 
         .result-section {
-            margin-top: 30px;
             display: none;
         }
-
 
         .assignment-display {
             background: rgba(0, 0, 0, 0.6);
@@ -139,22 +167,12 @@
             margin-top: 5px;
         }
 
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(-10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
         .warning {
             color: #ff6666;
             text-align: center;
             margin-top: 10px;
             font-size: 0.9em;
+            min-height: 1.2em;
         }
 
         .success {
@@ -162,55 +180,169 @@
             text-align: center;
             margin-top: 10px;
             font-size: 0.9em;
+            min-height: 1.2em;
         }
-
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>🔪 역할 배정 🔪</h1>
-        
+        <button type="button" class="lang-toggle" id="langToggle" onclick="toggleLanguage()">EN</button>
+
+        <h1 id="pageTitle">역할 배정</h1>
+        <p id="introDesc">마피아게임류 AI 캐릭터챗을 위한 역할배정 프로그램 입니다.</p>
+
         <div class="setup-section">
             <div class="input-group">
-                <label>역할 목록 (쉼표로 구분)</label>
+                <label id="roleLabel" for="roleList">역할 목록 (쉼표로 구분)</label>
                 <textarea id="roleList">경찰, 의사, 시민, 시민, 마피아</textarea>
             </div>
+            <p id="step1">1. 위에 인원수대로 역할을 넣은 뒤 배정을 누르세요.</p>
         </div>
 
-        <button class="button" onclick="assignRoles()">배정</button>
+        <button type="button" class="button" id="assignBtn" onclick="assignRoles()">배정</button>
         <div class="warning" id="warning"></div>
         <div class="success" id="success"></div>
 
         <div class="result-section" id="results">
-            <h2 style="color: #ff0000; text-align: center; margin-bottom: 20px;">역할 배정 결과</h2>
+            <h2 id="resultHeading" style="color: #ff0000; text-align: center; margin-bottom: 20px;">역할 배정 결과</h2>
             <div id="resultList"></div>
+            <button type="button" class="button secondary copy-button" id="copyDecodeBtn" onclick="copyDecode()">🔑 해독표 복사하기</button>
+            <p id="step2">2. 해독표를 가급적 보지 않으려 하면서, 평소 잘 열어보지 않는 페르소나 등에 붙여넣어 저장하세요.</p>
+
             <div class="assignment-display" id="assignmentDisplay"></div>
-            <button class="button secondary copy-button" onclick="copyAssignment()">📋 배정 복사하기</button>
-            <button class="button secondary copy-button" onclick="copyDecode()">🔑 해독표 복사하기</button>
+            <button type="button" class="button secondary copy-button" id="copyAssignBtn" onclick="copyAssignment()">📋 배정 복사하기</button>
+            <p id="step3a">3. 배정을 챗에 붙여넣고, 숫자 대신 캐릭터의 이름을 넣어 수정하세요.</p>
+            <p id="step3b">첫문장을 곁들여 전송하세요.</p>
+            <p id="step4">4. 상태창에 이모지가 반영된 걸 확인하고 게임을 시작하세요.</p>
         </div>
     </div>
 
     <script>
-        let decodeData = '';
-        let assignmentData = '';
+        let currentLang = 'ko';
+        let rawAssignmentString = '';
+        let emojiRolePairs = [];
+        let hasAssigned = false;
+
+        const i18n = {
+            ko: {
+                docTitle: '마피아 게임 역할 배정',
+                toggleLabel: 'EN',
+                title: '역할 배정',
+                introDesc: '마피아게임류 AI 캐릭터챗을 위한 역할배정 프로그램 입니다.',
+                roleLabel: '역할 목록 (쉼표로 구분)',
+                defaultRoles: '경찰, 의사, 시민, 시민, 마피아',
+                step1: '1. 위에 인원수대로 역할을 넣은 뒤 배정을 누르세요.',
+                assignBtn: '배정',
+                resultHeading: '역할 배정 결과',
+                copyDecodeBtn: '🔑 해독표 복사하기',
+                step2: '2. 해독표를 가급적 보지 않으려 하면서, 평소 잘 열어보지 않는 페르소나 등에 붙여넣어 저장하세요.',
+                copyAssignBtn: '📋 배정 복사하기',
+                step3a: '3. 배정을 챗에 붙여넣고, 숫자 대신 캐릭터의 이름을 넣어 수정하세요.',
+                step3b: '첫문장을 곁들여 전송하세요.',
+                step4: '4. 상태창에 이모지가 반영된 걸 확인하고 게임을 시작하세요.',
+                warnEmpty: '⚠️ 역할을 입력해주세요!',
+                warnMinRoles: '⚠️ 최소 2개 이상의 역할이 필요합니다!',
+                warnNotAssigned: '⚠️ 먼저 역할을 배정해주세요!',
+                warnCopyFail: '⚠️ 복사에 실패했습니다. 다시 시도해주세요.',
+                copiedAssignment: '✅ 배정이 클립보드에 복사되었습니다!',
+                copiedDecode: '✅ 해독표가 클립보드에 복사되었습니다!',
+                oocPrefix: '[!OOC:아래 배정을 상태창에 이모티콘 그대로 표시하여 반영하고 게임 시작. 사용자가 자신 외의 배정을 모르도록 할 것.\n\n',
+                oocSuffix: ']'
+            },
+            en: {
+                docTitle: 'Mafia Role Assignment',
+                toggleLabel: 'KO',
+                title: 'ROLE ASSIGNMENT',
+                introDesc: 'A role assignment tool for MafiaGame-style AI character chats.',
+                roleLabel: 'Role List (comma-separated)',
+                defaultRoles: 'Police, Doctor, Citizen, Citizen, Mafia',
+                step1: '1. Enter roles for each player above, then click Assign.',
+                assignBtn: 'Assign',
+                resultHeading: 'Role Assignment Results',
+                copyDecodeBtn: '🔑 Copy Decoder Key',
+                step2: '2. Try not to look at the decoder key, and paste it somewhere you rarely open, such as a persona.',
+                copyAssignBtn: '📋 Copy Assignment',
+                step3a: '3. Paste the assignment into the chat and replace the numbers with character names.',
+                step3b: 'Send it along with your opening line.',
+                step4: '4. Confirm the emojis appear in the status window and start the game.',
+                warnEmpty: '⚠️ Please enter roles!',
+                warnMinRoles: '⚠️ At least 2 roles are required!',
+                warnNotAssigned: '⚠️ Please assign roles first!',
+                warnCopyFail: '⚠️ Failed to copy. Please try again.',
+                copiedAssignment: '✅ Assignment copied to clipboard!',
+                copiedDecode: '✅ Decoder key copied to clipboard!',
+                oocPrefix: '[!OOC:Display and apply the assignments below in the status window keeping the emojis as-is, and start the game. Ensure the user does not know any assignment other than their own.\n\n',
+                oocSuffix: ']'
+            }
+        };
+
+        function getAssignmentPayload() {
+            const t = i18n[currentLang];
+            return `${t.oocPrefix}${rawAssignmentString}${t.oocSuffix}`;
+        }
+
+        function getDecodePayload() {
+            const lines = emojiRolePairs.map(pair => `${pair.emoji}=${pair.role}`);
+            return `# role\n- ${lines.join(' / ')}`;
+        }
+
+        function applyLanguageUI() {
+            const t = i18n[currentLang];
+            document.documentElement.lang = currentLang;
+            document.title = t.docTitle;
+            document.getElementById('langToggle').textContent = t.toggleLabel;
+            document.getElementById('pageTitle').textContent = t.title;
+            document.getElementById('introDesc').textContent = t.introDesc;
+            document.getElementById('roleLabel').textContent = t.roleLabel;
+            document.getElementById('step1').textContent = t.step1;
+            document.getElementById('assignBtn').textContent = t.assignBtn;
+            document.getElementById('resultHeading').textContent = t.resultHeading;
+            document.getElementById('copyDecodeBtn').textContent = t.copyDecodeBtn;
+            document.getElementById('step2').textContent = t.step2;
+            document.getElementById('copyAssignBtn').textContent = t.copyAssignBtn;
+            document.getElementById('step3a').textContent = t.step3a;
+            document.getElementById('step3b').textContent = t.step3b;
+            document.getElementById('step4').textContent = t.step4;
+
+            if (hasAssigned) {
+                document.getElementById('assignmentDisplay').textContent = rawAssignmentString;
+            }
+        }
+
+        function toggleLanguage() {
+            const roleTextarea = document.getElementById('roleList');
+            const trimmedRoles = roleTextarea.value.trim();
+
+            if (currentLang === 'ko' && trimmedRoles === i18n.ko.defaultRoles) {
+                roleTextarea.value = i18n.en.defaultRoles;
+            } else if (currentLang === 'en' && trimmedRoles === i18n.en.defaultRoles) {
+                roleTextarea.value = i18n.ko.defaultRoles;
+            }
+
+            currentLang = currentLang === 'ko' ? 'en' : 'ko';
+            document.getElementById('warning').textContent = '';
+            document.getElementById('success').textContent = '';
+            applyLanguageUI();
+        }
 
         function assignRoles() {
+            const t = i18n[currentLang];
             const roleInput = document.getElementById('roleList').value.trim();
             const warning = document.getElementById('warning');
             const success = document.getElementById('success');
-            
+
             warning.textContent = '';
             success.textContent = '';
 
             if (!roleInput) {
-                warning.textContent = '⚠️ 역할을 입력해주세요!';
+                warning.textContent = t.warnEmpty;
                 return;
             }
 
             const roles = roleInput.split(',').map(r => r.trim()).filter(r => r);
 
             if (roles.length < 2) {
-                warning.textContent = '⚠️ 최소 2개 이상의 역할이 필요합니다!';
+                warning.textContent = t.warnMinRoles;
                 return;
             }
 
@@ -244,76 +376,59 @@
             const resultList = document.getElementById('resultList');
             resultList.innerHTML = '';
 
-            // 플레이어 = 이모지 배정 데이터
             const playerAssignments = [];
-            
-            // 플레이어 = 이모지 표시
             for (let i = 0; i < playerCount; i++) {
                 const playerNum = i + 1;
                 const emoji = selectedEmojis[i];
                 playerAssignments.push(`${playerNum}=${emoji}`);
-                
+
                 const div = document.createElement('div');
-                
                 resultList.appendChild(div);
             }
 
-            // 배정 텍스트 저장 및 표시
-            assignmentData = playerAssignments.join(' / ');
-            document.getElementById('assignmentDisplay').textContent = assignmentData;
+            rawAssignmentString = playerAssignments.join(' / ');
+            document.getElementById('assignmentDisplay').textContent = rawAssignmentString;
 
-            // 이모지 = 역할만 해독표에 저장
-            const emojiRoles = [];
-            selectedEmojis.forEach((emoji, index) => {
-                emojiRoles.push(`${emoji}=${shuffledRoles[index]}`);
-            });
+            emojiRolePairs = selectedEmojis.map((emoji, index) => ({
+                emoji,
+                role: shuffledRoles[index]
+            }));
 
-            decodeData = emojiRoles.join(' / ');
-
+            hasAssigned = true;
             document.getElementById('results').style.display = 'block';
         }
 
-        function copyAssignment() {
+        function copyTextToClipboard(text, successMsg) {
+            const t = i18n[currentLang];
             const success = document.getElementById('success');
             const warning = document.getElementById('warning');
-            
-            if (!assignmentData) {
-                warning.textContent = '⚠️ 먼저 역할을 배정해주세요!';
+
+            if (!hasAssigned) {
+                warning.textContent = t.warnNotAssigned;
                 return;
             }
 
-            navigator.clipboard.writeText(assignmentData).then(() => {
-                success.textContent = '✅ 배정이 클립보드에 복사되었습니다!';
+            navigator.clipboard.writeText(text).then(() => {
+                success.textContent = successMsg;
                 warning.textContent = '';
                 setTimeout(() => {
                     success.textContent = '';
                 }, 3000);
             }).catch(err => {
-                warning.textContent = '⚠️ 복사에 실패했습니다. 다시 시도해주세요.';
-                console.error('복사 실패:', err);
+                warning.textContent = t.warnCopyFail;
+                console.error('Copy failed:', err);
             });
+        }
+
+        function copyAssignment() {
+            copyTextToClipboard(getAssignmentPayload(), i18n[currentLang].copiedAssignment);
         }
 
         function copyDecode() {
-            const success = document.getElementById('success');
-            const warning = document.getElementById('warning');
-            
-            if (!decodeData) {
-                warning.textContent = '⚠️ 먼저 역할을 배정해주세요!';
-                return;
-            }
-
-            navigator.clipboard.writeText(decodeData).then(() => {
-                success.textContent = '✅ 해독표가 클립보드에 복사되었습니다!';
-                warning.textContent = '';
-                setTimeout(() => {
-                    success.textContent = '';
-                }, 3000);
-            }).catch(err => {
-                warning.textContent = '⚠️ 복사에 실패했습니다. 다시 시도해주세요.';
-                console.error('복사 실패:', err);
-            });
+            copyTextToClipboard(getDecodePayload(), i18n[currentLang].copiedDecode);
         }
+
+        applyLanguageUI();
     </script>
 </body>
 </html>
