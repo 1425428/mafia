@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>마피아 게임 역할 배정</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a0000 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Courier New', monospace;
+            color: #fff;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(20, 0, 0, 0.8);
+            border: 2px solid #8b0000;
+            border-radius: 15px;
+            padding: 40px;
+            box-shadow: 0 0 30px rgba(139, 0, 0, 0.5), inset 0 0 20px rgba(0, 0, 0, 0.5);
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #ff0000;
+            text-shadow: 0 0 10px #ff0000, 0 0 20px #8b0000;
+            margin-bottom: 30px;
+            font-size: 2em;
+            letter-spacing: 3px;
+        }
+
+        .setup-section {
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            color: #ff6666;
+            margin-bottom: 8px;
+            font-size: 0.95em;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid #8b0000;
+            border-radius: 5px;
+            color: #fff;
+            font-size: 1em;
+            font-family: 'Courier New', monospace;
+            transition: all 0.3s;
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #ff0000;
+            box-shadow: 0 0 10px rgba(255, 0, 0, 0.3);
+        }
+
+        textarea::placeholder {
+            color: #666;
+        }
+
+        .button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #8b0000 0%, #ff0000 100%);
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 4px 15px rgba(255, 0, 0, 0.3);
+            margin-bottom: 10px;
+        }
+
+        .button:hover {
+            background: linear-gradient(135deg, #ff0000 0%, #ff3333 100%);
+            box-shadow: 0 6px 20px rgba(255, 0, 0, 0.5);
+            transform: translateY(-2px);
+        }
+
+        .button:active {
+            transform: translateY(0);
+        }
+
+        .button.secondary {
+            background: linear-gradient(135deg, #333 0%, #555 100%);
+            box-shadow: 0 4px 15px rgba(85, 85, 85, 0.3);
+        }
+
+        .button.secondary:hover {
+            background: linear-gradient(135deg, #555 0%, #777 100%);
+            box-shadow: 0 6px 20px rgba(85, 85, 85, 0.5);
+        }
+
+        .result-section {
+            margin-top: 30px;
+            display: none;
+        }
+
+
+        .assignment-display {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid #8b0000;
+            border-radius: 5px;
+            padding: 15px;
+            margin-top: 20px;
+            margin-bottom: 15px;
+            color: #ffcccc;
+            font-size: 0.95em;
+            word-break: break-all;
+            line-height: 1.8;
+        }
+
+        .copy-button {
+            margin-top: 5px;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .warning {
+            color: #ff6666;
+            text-align: center;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+
+        .success {
+            color: #00ff00;
+            text-align: center;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔪 역할 배정 🔪</h1>
+        
+        <div class="setup-section">
+            <div class="input-group">
+                <label>역할 목록 (쉼표로 구분)</label>
+                <textarea id="roleList">경찰, 의사, 시민, 시민, 마피아</textarea>
+            </div>
+        </div>
+
+        <button class="button" onclick="assignRoles()">배정</button>
+        <div class="warning" id="warning"></div>
+        <div class="success" id="success"></div>
+
+        <div class="result-section" id="results">
+            <h2 style="color: #ff0000; text-align: center; margin-bottom: 20px;">역할 배정 결과</h2>
+            <div id="resultList"></div>
+            <div class="assignment-display" id="assignmentDisplay"></div>
+            <button class="button secondary copy-button" onclick="copyAssignment()">📋 배정 복사하기</button>
+            <button class="button secondary copy-button" onclick="copyDecode()">🔑 해독표 복사하기</button>
+        </div>
+    </div>
+
+    <script>
+        let decodeData = '';
+        let assignmentData = '';
+
+        function assignRoles() {
+            const roleInput = document.getElementById('roleList').value.trim();
+            const warning = document.getElementById('warning');
+            const success = document.getElementById('success');
+            
+            warning.textContent = '';
+            success.textContent = '';
+
+            if (!roleInput) {
+                warning.textContent = '⚠️ 역할을 입력해주세요!';
+                return;
+            }
+
+            const roles = roleInput.split(',').map(r => r.trim()).filter(r => r);
+
+            if (roles.length < 2) {
+                warning.textContent = '⚠️ 최소 2개 이상의 역할이 필요합니다!';
+                return;
+            }
+
+            const playerCount = roles.length;
+
+            // 역할 섞기
+            const shuffledRoles = [...roles];
+            for (let i = shuffledRoles.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffledRoles[i], shuffledRoles[j]] = [shuffledRoles[j], shuffledRoles[i]];
+            }
+
+            // 이모지 풀
+            const emojiPool = [
+                '😀', '😎', '🤖', '👽', '🎭', '🎪', '🎨', '🎯', '🎲', '🎸',
+                '🌟', '🌈', '🌙', '⭐', '💫', '🔥', '💧', '🌊', '🌸', '🌺',
+                '🍕', '🍔', '🍰', '🍦', '🍩', '🎂', '🍓', '🍊', '🍋', '🍌',
+                '🐶', '🐱', '🐼', '🐨', '🦁', '🐯', '🦊', '🐸', '🦄', '🦋',
+                '⚽', '🏀', '🎾', '🏈', '⚾', '🎳', '🏆', '🎖️', '🏅', '🎗️',
+                '🚀', '✈️', '🚁', '⛵', '🚂', '🚗', '🏎️', '🚙', '🚕', '🚌',
+                '🏠', '🏰', '🗼', '🎡', '🎢', '🎠', '⛲', '🌉', '🏔️', '🏝️',
+                '📱', '💻', '⌚', '📷', '🎥', '📺', '🎮', '🎧', '🎤', '🎹',
+                '❤️', '💛', '💚', '💙', '💜', '🖤', '💗', '💖', '💝', '💘',
+                '⚡', '🔮', '💎', '👑', '🎩', '🖼️', '🎬', '🌀',
+                '🔶', '🔷', '🔸', '🔹', '🔺', '🔻', '💠', '🔘', '🔲', '🔳'
+            ];
+
+            const shuffledEmojis = [...emojiPool].sort(() => Math.random() - 0.5);
+            const selectedEmojis = shuffledEmojis.slice(0, playerCount);
+
+            const resultList = document.getElementById('resultList');
+            resultList.innerHTML = '';
+
+            // 플레이어 = 이모지 배정 데이터
+            const playerAssignments = [];
+            
+            // 플레이어 = 이모지 표시
+            for (let i = 0; i < playerCount; i++) {
+                const playerNum = i + 1;
+                const emoji = selectedEmojis[i];
+                playerAssignments.push(`${playerNum}=${emoji}`);
+                
+                const div = document.createElement('div');
+                
+                resultList.appendChild(div);
+            }
+
+            // 배정 텍스트 저장 및 표시
+            assignmentData = playerAssignments.join(' / ');
+            document.getElementById('assignmentDisplay').textContent = assignmentData;
+
+            // 이모지 = 역할만 해독표에 저장
+            const emojiRoles = [];
+            selectedEmojis.forEach((emoji, index) => {
+                emojiRoles.push(`${emoji}=${shuffledRoles[index]}`);
+            });
+
+            decodeData = emojiRoles.join(' / ');
+
+            document.getElementById('results').style.display = 'block';
+        }
+
+        function copyAssignment() {
+            const success = document.getElementById('success');
+            const warning = document.getElementById('warning');
+            
+            if (!assignmentData) {
+                warning.textContent = '⚠️ 먼저 역할을 배정해주세요!';
+                return;
+            }
+
+            navigator.clipboard.writeText(assignmentData).then(() => {
+                success.textContent = '✅ 배정이 클립보드에 복사되었습니다!';
+                warning.textContent = '';
+                setTimeout(() => {
+                    success.textContent = '';
+                }, 3000);
+            }).catch(err => {
+                warning.textContent = '⚠️ 복사에 실패했습니다. 다시 시도해주세요.';
+                console.error('복사 실패:', err);
+            });
+        }
+
+        function copyDecode() {
+            const success = document.getElementById('success');
+            const warning = document.getElementById('warning');
+            
+            if (!decodeData) {
+                warning.textContent = '⚠️ 먼저 역할을 배정해주세요!';
+                return;
+            }
+
+            navigator.clipboard.writeText(decodeData).then(() => {
+                success.textContent = '✅ 해독표가 클립보드에 복사되었습니다!';
+                warning.textContent = '';
+                setTimeout(() => {
+                    success.textContent = '';
+                }, 3000);
+            }).catch(err => {
+                warning.textContent = '⚠️ 복사에 실패했습니다. 다시 시도해주세요.';
+                console.error('복사 실패:', err);
+            });
+        }
+    </script>
+</body>
+</html>
